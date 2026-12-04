@@ -1,0 +1,26 @@
+{
+  "name": "petmama",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check:yandex-route": "node scripts/check-yandex-route.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "compression": "^1.8.1",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "helmet": "^8.3.0",
+    "marked": "^15.0.12",
+    "pg": "8.13.1",
+    "sanitize-html": "^2.18.2"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.1"
+  }
+}

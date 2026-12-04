@@ -1,0 +1,310 @@
+(() => {
+  const form = document.querySelector('#order-form');
+  if (!form || !form.elements.startDate) return;
+
+  const money = new Intl.NumberFormat('ru-RU');
+  const status = document.querySelector('.form-status');
+  const submitButtons = [...document.querySelectorAll('[type="submit"][form="order-form"], #order-form [type="submit"]')];
+  const addressInput = form.elements.address;
+  const providerIdInput = form.elements.geoProviderId;
+  const geoList = document.querySelector('#address-suggestions');
+  const geoStatus = document.querySelector('.geo-status');
+  const value = name => form.elements[name]?.value || '';
+  const checked = name => Boolean(form.elements[name]?.checked);
+  const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+  let timer = null;
+  let requestNumber = 0;
+  let controller = null;
+  let confirmedSignature = '';
+  let calculationPromise = null;
+  let submitting = false;
+  let addressVerified = false;
+  let geoTimer = null;
+  let geoController = null;
+  let suggestions = [];
+  let activeSuggestion = -1;
+
+  function priceInput() {
+    return {
+      startDate: value('startDate'),
+      endDate: value('endDate'),
+      visitsPerDay: value('visitsPerDay'),
+      visitType: value('visitType'),
+      pets: value('pets'),
+      medicine: checked('medicine'),
+      injections: checked('injections'),
+      vetTasks: checked('vetTasks'),
+      grooming: checked('grooming'),
+      claws: checked('claws'),
+      pickupKeys: checked('pickupKeys'),
+      returnKeys: checked('returnKeys'),
+    };
+  }
+
+  const signature = input => JSON.stringify(input);
+
+  function setSubmitState() {
+    const current = signature(priceInput());
+    const ready = Boolean(value('startDate') && value('endDate') && confirmedSignature === current && addressVerified);
+    submitButtons.forEach(button => { button.disabled = submitting || !ready; });
+  }
+
+  function clearPrice(message = 'Выберите даты, чтобы увидеть расчет.') {
+    confirmedSignature = '';
+    document.querySelectorAll('[data-total]').forEach(node => { node.textContent = '—'; });
+    document.querySelectorAll('[data-days], [data-visits]').forEach(node => { node.textContent = '—'; });
+    document.querySelectorAll('[data-extras]').forEach(node => { node.textContent = '—'; });
+    document.querySelectorAll('[data-breakdown]').forEach(node => { node.innerHTML = ''; });
+    document.querySelectorAll('[data-summary]').forEach(node => { node.textContent = message; });
+    setSubmitState();
+  }
+
+  function render(result, inputSignature) {
+    confirmedSignature = inputSignature;
+    const normalized = result.normalized;
+    const breakdown = result.price.breakdown || [];
+    const baseCodes = new Set(['base', 'second']);
+    const extrasTotal = breakdown.filter(item => !baseCodes.has(item.code)).reduce((sum, item) => sum + item.amount, 0);
+    document.querySelectorAll('[data-total]').forEach(node => { node.textContent = `${money.format(result.price.client_total)} ₽`; });
+    document.querySelectorAll('[data-days]').forEach(node => { node.textContent = normalized.days; });
+    document.querySelectorAll('[data-visits]').forEach(node => { node.textContent = normalized.visits; });
+    document.querySelectorAll('[data-extras]').forEach(node => { node.textContent = `${money.format(extrasTotal)} ₽`; });
+    document.querySelectorAll('[data-summary]').forEach(node => { node.textContent = `${normalized.days} ${plural(normalized.days, 'день', 'дня', 'дней')} заботы, ${normalized.visits} ${plural(normalized.visits, 'визит', 'визита', 'визитов')}.`; });
+    document.querySelectorAll('[data-breakdown]').forEach(node => { node.innerHTML = breakdown.map(item => `<span><b>${item.title}</b><i>${money.format(item.amount)} ₽</i></span>`).join(''); });
+    setSubmitState();
+  }
+
+  async function calculateNow() {
+    const input = priceInput();
+    const inputSignature = signature(input);
+    if (!input.startDate || !input.endDate) {
+      clearPrice();
+      return false;
+    }
+
+    controller?.abort();
+    controller = new AbortController();
+    const ownRequest = ++requestNumber;
+    confirmedSignature = '';
+    document.querySelectorAll('[data-summary]').forEach(node => { node.textContent = 'Рассчитываем…'; });
+    setSubmitState();
+
+    try {
+      const response = await fetch('/api/order/calculate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Не удалось рассчитать стоимость.');
+      if (ownRequest !== requestNumber || inputSignature !== signature(priceInput())) return false;
+      render(data, inputSignature);
+      return true;
+    } catch (error) {
+      if (error.name === 'AbortError' || ownRequest !== requestNumber) return false;
+      clearPrice(error.message || 'Не удалось рассчитать стоимость.');
+      return false;
+    }
+  }
+
+  function scheduleCalculation() {
+    confirmedSignature = '';
+    clearTimeout(timer);
+    setSubmitState();
+    timer = setTimeout(() => { calculationPromise = calculateNow(); }, 180);
+  }
+
+  function conditional() {
+    document.querySelectorAll('.conditional[data-for]').forEach(node => {
+      const control = form.elements[node.dataset.for];
+      const active = control && (control.type === 'checkbox' ? control.checked : control.value === node.dataset.value);
+      node.hidden = !active;
+      node.querySelectorAll('input, textarea').forEach(field => { field.required = active; });
+    });
+    const metro = document.querySelector('#metro-wrap');
+    if (metro) metro.hidden = value('city') !== 'Москва';
+  }
+
+  function resetAddressVerification() {
+    addressVerified = false;
+    if (providerIdInput) providerIdInput.value = '';
+    addressInput?.setCustomValidity('Выберите точный адрес с номером дома из подсказок.');
+    setSubmitState();
+  }
+
+  function closeSuggestions() {
+    suggestions = [];
+    activeSuggestion = -1;
+    if (geoList) {
+      geoList.hidden = true;
+      geoList.replaceChildren();
+    }
+    addressInput?.setAttribute('aria-expanded', 'false');
+  }
+
+  function setActiveSuggestion(index) {
+    const options = [...(geoList?.querySelectorAll('[role="option"]') || [])];
+    if (!options.length) return;
+    activeSuggestion = (index + options.length) % options.length;
+    options.forEach((option, optionIndex) => option.setAttribute('aria-selected', String(optionIndex === activeSuggestion)));
+    options[activeSuggestion].scrollIntoView({ block: 'nearest' });
+  }
+
+  async function chooseSuggestion(suggestion) {
+    closeSuggestions();
+    geoController?.abort();
+    geoController = new AbortController();
+    if (geoStatus) geoStatus.textContent = 'Проверяем адрес…';
+    try {
+      const response = await fetch('/api/geo/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: suggestion.providerId, address: suggestion.formattedAddress, city: value('city') }),
+        signal: geoController.signal,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Не удалось проверить адрес.');
+      addressInput.value = data.address.formattedAddress;
+      providerIdInput.value = data.address.providerId || suggestion.providerId || '';
+      addressVerified = true;
+      addressInput.setCustomValidity('');
+      if (geoStatus) geoStatus.textContent = 'Адрес подтверждён.';
+      setSubmitState();
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      resetAddressVerification();
+      if (geoStatus) geoStatus.textContent = error.message || 'Не удалось проверить адрес.';
+    }
+  }
+
+  function renderSuggestions(items) {
+    suggestions = items.filter(item => item.hasHouse && item.providerId).slice(0, 5);
+    activeSuggestion = -1;
+    geoList.replaceChildren();
+    for (const suggestion of suggestions) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'geo-suggestion';
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      const title = document.createElement('strong');
+      title.textContent = suggestion.title || suggestion.formattedAddress;
+      const subtitle = document.createElement('small');
+      subtitle.textContent = suggestion.subtitle || suggestion.formattedAddress;
+      option.append(title, subtitle);
+      option.addEventListener('click', () => chooseSuggestion(suggestion));
+      geoList.append(option);
+    }
+    geoList.hidden = suggestions.length === 0;
+    addressInput.setAttribute('aria-expanded', String(suggestions.length > 0));
+    if (geoStatus) geoStatus.textContent = suggestions.length ? 'Выберите подходящий дом.' : 'Добавьте номер дома, чтобы выбрать точный адрес.';
+  }
+
+  async function loadSuggestions() {
+    const query = addressInput.value.trim();
+    if (query.length < 3) {
+      closeSuggestions();
+      if (geoStatus) geoStatus.textContent = query ? 'Введите не менее трёх символов.' : '';
+      return;
+    }
+    geoController?.abort();
+    geoController = new AbortController();
+    if (geoStatus) geoStatus.textContent = 'Ищем адрес…';
+    try {
+      const params = new URLSearchParams({ q: query, city: value('city') });
+      const response = await fetch(`/api/geo/suggest?${params}`, { signal: geoController.signal });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Не удалось загрузить подсказки.');
+      renderSuggestions(data.suggestions || []);
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      closeSuggestions();
+      if (geoStatus) geoStatus.textContent = error.message || 'Не удалось загрузить подсказки.';
+    }
+  }
+
+  addressInput?.addEventListener('input', () => {
+    resetAddressVerification();
+    clearTimeout(geoTimer);
+    geoTimer = setTimeout(loadSuggestions, 350);
+  });
+
+  addressInput?.addEventListener('keydown', event => {
+    if (geoList?.hidden) return;
+    if (event.key === 'ArrowDown') { event.preventDefault(); setActiveSuggestion(activeSuggestion + 1); }
+    if (event.key === 'ArrowUp') { event.preventDefault(); setActiveSuggestion(activeSuggestion - 1); }
+    if (event.key === 'Escape') closeSuggestions();
+    if (event.key === 'Enter' && activeSuggestion >= 0) {
+      event.preventDefault();
+      chooseSuggestion(suggestions[activeSuggestion]);
+    }
+  });
+
+  const priceFields = new Set(Object.keys(priceInput()));
+  form.addEventListener('input', event => {
+    conditional();
+    if (priceFields.has(event.target.name)) scheduleCalculation();
+  });
+  form.addEventListener('change', event => {
+    const start = form.elements.startDate;
+    const end = form.elements.endDate;
+    if (start.value) end.min = start.value;
+    conditional();
+    if (priceFields.has(event.target.name)) scheduleCalculation();
+    if (event.target.name === 'city') {
+      addressInput.value = '';
+      resetAddressVerification();
+      closeSuggestions();
+      if (geoStatus) geoStatus.textContent = '';
+    }
+  });
+
+  form.elements.phone?.addEventListener('input', event => {
+    let number = event.target.value.replace(/\D/g, '').replace(/^8/, '7').slice(0, 11);
+    if (number.startsWith('7')) number = `+7 (${number.slice(1, 4)}${number.length > 4 ? ') ' : ''}${number.slice(4, 7)}${number.length > 7 ? '-' : ''}${number.slice(7, 9)}${number.length > 9 ? '-' : ''}${number.slice(9)}`;
+    event.target.value = number;
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!addressVerified) resetAddressVerification();
+    if (!form.reportValidity()) return;
+    clearTimeout(timer);
+    const currentSignature = signature(priceInput());
+    if (confirmedSignature !== currentSignature) {
+      calculationPromise = calculateNow();
+      if (!await calculationPromise || confirmedSignature !== signature(priceInput())) {
+        status.textContent = 'Подтвердите корректные параметры расчёта.';
+        return;
+      }
+    }
+
+    submitting = true;
+    setSubmitState();
+    status.textContent = 'Отправляем…';
+    try {
+      const body = Object.fromEntries(new FormData(form));
+      for (const key of ['medicine', 'injections', 'grooming', 'claws', 'pickupKeys', 'returnKeys', 'vetTasks']) body[key] = checked(key);
+      const response = await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Не удалось отправить заявку.');
+      window.location.assign(`/communication?token=${encodeURIComponent(data.communication_token)}`);
+      return;
+      resetAddressVerification();
+      closeSuggestions();
+      if (geoStatus) geoStatus.textContent = '';
+      conditional();
+      clearPrice();
+    } catch (error) {
+      status.textContent = error.message || 'Не удалось отправить заявку.';
+    } finally {
+      submitting = false;
+      setSubmitState();
+    }
+  });
+
+  conditional();
+  resetAddressVerification();
+  clearPrice();
+})();

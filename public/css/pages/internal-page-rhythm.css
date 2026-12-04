@@ -1,0 +1,15 @@
+/* Shared top rhythm for the public interior pages. /prices is the reference. */
+.nannies-directory { padding-top: 42px !important; }
+.prices-intro h1,.nannies-directory-heading h1,.public-reviews h1,.why2-hero h1,.legal h1 { margin: 0; color: #251b18 !important; font-family: Georgia,"Times New Roman",serif !important; font-size: clamp(40px,5vw,64px) !important; font-weight: 400 !important; line-height: 1 !important; letter-spacing: normal !important; }
+html:has(.legal) { overflow-x: clip; }
+body:has(.legal):not(.site-menu-open) .site-menu-drawer,body:has(.legal):not(.site-menu-open) .site-menu-overlay { display: none; }
+.nannies-directory-heading > p:last-child { margin: 16px 0 0; }
+.public-reviews { margin-top: 42px !important; }
+.public-reviews h1 { margin-bottom: 16px !important; }
+/* /why-us retains its approved sans-serif hero; only its top rhythm changes. */
+.why2-page { padding-top: 0 !important; }
+.why2-hero { align-items: start !important; padding-top: 42px !important; }
+/* The why-us hero uses a wider visual grid; this aligns its copy with the shared title edge. */
+.why2-hero__content { padding-left: 36px; }
+@media (max-width:820px) { .nannies-directory { padding-top: 28px !important; }.prices-intro h1,.nannies-directory-heading h1,.public-reviews h1,.why2-hero h1,.legal h1 { font-size: 43px !important; }.public-reviews { margin-top: 28px !important; }.why2-hero { padding-top: 28px !important; } }
+@media (max-width:820px) { .why2-hero__content { padding-left: 0; } }
