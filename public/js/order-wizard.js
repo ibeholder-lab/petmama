@@ -13,7 +13,7 @@
   const money = new Intl.NumberFormat('ru-RU');
   window.addEventListener('petmama:order-calculated', event => {
     const total = Number(event.detail?.client_total);
-    headerTotal.textContent = Number.isFinite(total) ? money.format(total) + " ₽" : "";
+    headerTotal.textContent = Number.isFinite(total) ? money.format(total) + " ₽ · " + document.querySelector("[data-days]")?.textContent + " дн." : "";
   });
   const sections = [...form.querySelectorAll('fieldset')];
   const contactSection = sections.at(-1);
@@ -114,7 +114,7 @@
     sections.forEach(section => { section.hidden = true; });
     if (step < previewStep) orderSections[step].hidden = false;
     firstStepExtras.hidden = step !== 0;
-    headerTotal.hidden = step !== 0;
+    headerTotal.hidden = false;
     if (contacts) contactSection.hidden = false;
     if (summary) summary.hidden = !preview;
     heading.querySelector('.order-wizard-count').textContent = `Шаг ${step + 1} из ${totalSteps}`;

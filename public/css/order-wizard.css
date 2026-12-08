@@ -17,3 +17,4 @@ body.order-wizard .site-footer{display:none!important}
 .required-marker,.required-mark{display:inline;margin-left:2px;color:#b94735;font-weight:700;white-space:nowrap}.field-label{display:inline;white-space:nowrap}.order-login-status.is-error{color:#b94735}.order-login-card input[aria-invalid="true"]{border-color:#b94735;box-shadow:0 0 0 3px rgba(185,71,53,.12)}
 @media(min-width:821px){body.order-wizard .order-form fieldset>h2{display:none!important}}
 body.order-wizard .order-success{width:100%;box-sizing:border-box;margin:36px auto 0;min-height:0;padding:36px 0 56px;place-items:center}
+.order-repeat-client-card{display:none!important}
