@@ -162,7 +162,10 @@ function calculateSide(tariff, input, { client = false } = {}) {
     if (amount) breakdown.push({ code, title, amount });
   };
 
-  const basePrice = client ? (input.days >= 10 ? 690 : 790) : tariff.BASE;
+  // The customer tariff is configured in .env.price. Do not apply a second,
+  // stale short-order rate here: the configured client base price is 690 ₽
+  // for every service day.
+  const basePrice = tariff.BASE;
   const daily = input.dailySchedule.map(day => ({ date: day.date, visits: day.visits, items: dailyItems(tariff, input, day, basePrice) }));
   const byCode = new Map();
   for (const day of daily) for (const item of day.items) {
