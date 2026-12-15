@@ -33,7 +33,7 @@ test('all service days use the configured client base price', () => {
 });
 test('visits and services are calculated from dailySchedule', () => {
   const result = pricing.calculate(base({ scheduleMode: 'custom', dailySchedule: [{ date: '2026-10-01', visits: 1, services: [] }, { date: '2026-10-03', visits: 2, services: ['medicine'] }] }));
-  assert.equal(result.normalized.visits, 3); assert.equal(result.client_total, 2 * clientBase + 500 + 2 * 200); assert.equal(result.client_daily_breakdown[1].visits, 2);
+  assert.equal(result.normalized.visits, 3); assert.equal(result.client_total, 2 * clientBase + pricing.prices.client.SECOND + 2 * pricing.prices.client.VET); assert.equal(result.client_daily_breakdown[1].visits, 2);
 });
 test('daily retains individual settings for surviving dates', () => {
   const result = pricing.calculate(base({ endDate: '2026-10-03', dailySchedule: [{ date: '2026-10-02', visits: 2, services: ['claws'] }] }));
