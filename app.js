@@ -85,7 +85,11 @@ function isPhoneNormalizedUniqueConflict(error) {
   return /phone_normalized/i.test(message) && /(unique|duplicate|violates|has to be unique)/i.test(message);
 }
 async function findClientByPhone(phoneNormalized, request = directusRequest) {
-  const filter = encodeURIComponent(JSON.stringify({ phone_normalized: { _eq: phoneNormalized } }));
+  // Older imports kept a leading plus, while new clients use digits only.
+  // Search both representations so a returning client never gets a second
+  // record merely because the historical phone formatting differs.
+  const variants = [...new Set([phoneNormalized, `+${phoneNormalized}`])];
+  const filter = encodeURIComponent(JSON.stringify({ _or: variants.map((value) => ({ phone_normalized: { _eq: value } })) }));
   const clients = await request(`/items/clients?fields=id&limit=1&filter=${filter}`);
   const id = Number(clients?.[0]?.id);
   return id || null;
