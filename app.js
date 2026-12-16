@@ -77,7 +77,20 @@ const sessionCookie = 'petmama_client_session';
 async function sendMagicMail({ to, url }) { if (!process.env.SMTP_HOST || !process.env.SMTP_FROM) return; const nodemailer = require('nodemailer'); const transport = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: Number(process.env.SMTP_PORT) === 465, auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined }); await transport.sendMail({ from: process.env.SMTP_FROM, to, subject: 'Вход в Петмаму', text: `Войти в Петмаму: ${url}` }); }
 const auth = createAuthService({ request: directusRequest, sendMail: sendMagicMail });
 async function authenticatedClient(req) { return auth.clientForSession(parseCookies(req)[sessionCookie]); }
-async function clientDiscount(id) { if (!id) return 0; const f = encodeURIComponent(JSON.stringify({ client_id: { _eq: id }, status: { _in: ['completed', 'done', 'closed'] } })); const rows = await directusRequest(`/items/orders?fields=id&limit=-1&filter=${f}`); return rows.length >= 10 ? 10 : rows.length >= 5 ? 5 : 0; }
+async function clientDiscount(id) {
+  if (!id) return 0;
+  const client = await directusRequest(`/items/clients/${id}?fields=discount`);
+  const saved = Number(client?.discount);
+  if (Number.isFinite(saved) && saved > 0) return Math.max(0, Math.min(100, Math.round(saved)));
+  const f = encodeURIComponent(JSON.stringify({ client_id: { _eq: id }, status: { _in: ['completed', 'done', 'closed'] } }));
+  const rows = await directusRequest(`/items/orders?fields=id&limit=-1&filter=${f}`);
+  return rows.length >= 10 ? 10 : rows.length >= 5 ? 5 : 0;
+}
+function applyClientDiscount(calculation, percent) {
+  const discountPercent = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+  const discountAmount = discountPercent ? Math.round(calculation.client_total * discountPercent / 100) : 0;
+  return { ...calculation, client_total: calculation.client_total - discountAmount, client_discount_percent: discountPercent, client_discount_amount: discountAmount };
+}
 
 function normalizeClientPhone(value) { return String(value || '').replace(/\D/g, '').replace(/^8/, '7'); }
 function isPhoneNormalizedUniqueConflict(error) {
@@ -118,7 +131,9 @@ async function savePublicOrder(body, calculation, options = {}) {
   const clientId = await getOrCreateClient(body);
   const details = {
     client: { name: String(body.name).trim(), phone: String(body.phone).trim(), email: String(body.email).trim(), preferredMessenger: body.preferredMessenger }, petName: String(body.petName).trim(), petType: body.petType, petTypeOther: body.petTypeOther || null, petAge: body.petAge || null, character: body.character || null, petDetails: body.petDetails || null, comment: body.comment || null,
-    calculation: { normalized: calculation.normalized, result: calculation },
+    client_discount_percent: Number(calculation.client_discount_percent) || 0,
+    client_discount_amount: Number(calculation.client_discount_amount) || 0,
+    calculation: { normalized: calculation.normalized, result: calculation, client_discount_percent: Number(calculation.client_discount_percent) || 0, client_discount_amount: Number(calculation.client_discount_amount) || 0 },
     services: { medicine: body.medicine === true, injections: body.injections === true, vetTasks: body.vetTasks === true, vetTasksDetails: body.vetTasksDetails || null, grooming: body.grooming === true, claws: body.claws === true, pickupKeys: body.pickupKeys === true, returnKeys: body.returnKeys === true },
   };
   if (options.legacyMetadata) details.legacy = options.legacyMetadata;
@@ -216,7 +231,7 @@ function layout(path, body, options = {}) {
   const title = meta.title || 'Котомама';
   const active = path === '/' ? '/' : path;
   const links = nav.map(([href, label]) => `<a href="${href}"${active === href ? ' aria-current="page"' : ''}>${label}</a>`).join('');
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(title)}</title><meta name="description" content="${esc(meta.description || 'Котомама — бережный уход за кошками на дому.')}"><link rel="canonical" href="${siteUrl}${path}"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="website"><meta property="og:url" content="${siteUrl}${path}"><link rel="stylesheet" href="/css/site.css?v=order-step-one-layout-20261007i"><link rel="stylesheet" href="/css/header.css?v=header-geometry-contract-20260921"><link rel="stylesheet" href="/css/footer.css?v=footer-split-20260826a"><link rel="stylesheet" href="/css/pages/internal-page-rhythm.css?v=public-rhythm-20260923h">${options.head || ''}${renderYandexMetrika().head}</head><body${options.bodyClass ? ' class="' + esc(options.bodyClass) + '"' : ''}>${renderYandexMetrika().body}${options.skipLink === false ? '' : '<a class="skip" href="#main">К содержанию</a>'}${renderHeader()}${options.bodyIsMain ? body : '<main id="main" tabindex="-1">' + body + '</main>'}${renderFooter()}${options.siteScript === false ? '' : '<script src="/js/site.js?v=mobile-drawer-20260827c" defer></script>'}${options.order ? '<script src="/js/order.js" defer></script>' : ''}${options.profile ? '<script src="/js/nanny-profile.js?v=20260831e" defer></script>' : ''}</body></html>`;
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(title)}</title><meta name="description" content="${esc(meta.description || 'Котомама — бережный уход за кошками на дому.')}"><link rel="canonical" href="${siteUrl}${path}"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="website"><meta property="og:url" content="${siteUrl}${path}"><link rel="stylesheet" href="/css/site.css?v=order-step-one-layout-discount-20261216"><link rel="stylesheet" href="/css/header.css?v=header-geometry-contract-20260921"><link rel="stylesheet" href="/css/footer.css?v=footer-split-20260826a"><link rel="stylesheet" href="/css/pages/internal-page-rhythm.css?v=public-rhythm-20260923h">${options.head || ''}${renderYandexMetrika().head}</head><body${options.bodyClass ? ' class="' + esc(options.bodyClass) + '"' : ''}>${renderYandexMetrika().body}${options.skipLink === false ? '' : '<a class="skip" href="#main">К содержанию</a>'}${renderHeader()}${options.bodyIsMain ? body : '<main id="main" tabindex="-1">' + body + '</main>'}${renderFooter()}${options.siteScript === false ? '' : '<script src="/js/site.js?v=mobile-drawer-20260827c" defer></script>'}${options.order ? '<script src="/js/order.js" defer></script>' : ''}${options.profile ? '<script src="/js/nanny-profile.js?v=20260831e" defer></script>' : ''}</body></html>`;
 }
 const cta = '<a class="button" href="/order">Рассчитать стоимость</a>';
 function hero(title, text, image = 'cat-care-hero.jpg') { return `<section class="hero"><div class="hero-copy"><h1>${title}</h1><p>${text}</p>${cta}</div><img src="/images/${image}" alt="Кошка дома" width="1200" height="800" fetchpriority="high"></section>`; }
@@ -509,9 +524,9 @@ app.get('/order', (req, res) => res.send(orderPage()
   .replaceAll('Подстричь когти</strong><small>+200 ₽ / заказ', `Подстричь когти</strong><small>+${orderPricing.prices.client.CUTCLAWS} ₽ / заказ`)
   .replace('</main>', '<section class="order-success" id="order-success" hidden aria-labelledby="order-success-title"><div class="order-success-card"><span aria-hidden="true">✓</span><h1 id="order-success-title">Заявка отправлена</h1><p>Спасибо! Мы получили заказ.</p><p>Скоро свяжемся с вами и подберём котоняню.</p><a class="calm-button" href="/">Вернуться на главную</a></div></section></main>')
   .replace('order.css?v=preferred-messenger-20260926', 'order.css?v=order-success-20260926')
-  .replace('/css/site.css?v=nanny-review-images-20260827b', '/css/site.css?v=order-step-one-layout-20261007i')
+  .replace('/css/site.css?v=nanny-review-images-20260827b', '/css/site.css?v=order-step-one-layout-discount-20261216')
   .replace('</head>', `<meta name="description" content="${pages['/order'].description}"><link rel="canonical" href="${siteUrl}/order"></head>`)
-  .replace('<script src="/js/order.js?v=order-location-fields-20261007" defer></script>', '<script src="/js/order-wizard.js?v=order-step-one-layout-20261007i" defer></script><script src="/js/order.js?v=order-location-fields-20261007b" defer></script>')));
+  .replace('<script src="/js/order.js?v=order-location-fields-20261007" defer></script>', '<script src="/js/order-wizard.js?v=order-step-one-layout-discount-20261216" defer></script><script src="/js/order.js?v=order-location-fields-discount-20261216" defer></script>')));
 
 const legal = {
   '/legals': ['Правовая информация', 'Здесь собраны документы, регулирующие работу сервиса Котомама.', [['/nanny_client_contract','Договор между клиентом и няней'],['/confidentiality','Политика конфиденциальности'],['/nanny_nda','Политика неразглашения'],['/client_agreement','Пользовательское соглашение'],['/nanny_agreement','Договор няни с платформой']]],
@@ -539,7 +554,8 @@ app.post('/api/order/calculate', async (req, res) => {
     let discountPercent = 0;
     try {
       const client = await authenticatedClient(req);
-      discountPercent = await clientDiscount(client?.id);
+      const clientId = client?.id || await findClientByPhone(normalizeClientPhone(body.phone));
+      discountPercent = await clientDiscount(clientId);
     } catch (error) {
       console.warn('Order calculation discount unavailable', error.message);
     }
@@ -594,7 +610,9 @@ app.post('/api/order', async (req, res) => {
   if (body.website || name.length < 2 || phone.length < 10 || !/^\S+@\S+\.\S+$/.test(email) || !String(body.address || '').trim() || !String(body.petName || '').trim() || invalidDates || !['whatsapp', 'telegram'].includes(preferredMessenger) || (body.petType === 'Другое' && !String(body.petTypeOther || '').trim()) || (body.vetTasks && !String(body.vetTasksDetails || '').trim())) return res.status(422).json({ error: 'Проверьте обязательные поля формы.' });
   body.preferredMessenger = preferredMessenger;
   try {
-    const calculation = orderPricing.calculate(body);
+    const rawCalculation = orderPricing.calculate(body);
+    const clientId = await findClientByPhone(normalizeClientPhone(body.phone));
+    const calculation = applyClientDiscount(rawCalculation, await clientDiscount(clientId));
     const order = await savePublicOrder(body, calculation);
     console.info('Order accepted', { source: '/order', orderId: order.id, total: calculation.client_total, visits: calculation.normalized.visits });
     res.status(201).json({ ok: true, message: 'Заявка отправлена. Мы скоро свяжемся с вами.', calculation });

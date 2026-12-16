@@ -13,7 +13,8 @@
   const money = new Intl.NumberFormat('ru-RU');
   window.addEventListener('petmama:order-calculated', event => {
     const total = Number(event.detail?.client_total);
-    headerTotal.textContent = Number.isFinite(total) ? money.format(total) + " ₽ · " + document.querySelector("[data-days]")?.textContent + " дн." : "";
+    const discount = Number(event.detail?.discount_amount || 0);
+    headerTotal.textContent = Number.isFinite(total) ? money.format(total) + " ₽ · " + document.querySelector("[data-days]")?.textContent + " дн." + (discount ? " · найдена скидка " + event.detail.discount_percent + "%" : "") : "";
   });
   const sections = [...form.querySelectorAll('fieldset')];
   const contactSection = sections.at(-1);

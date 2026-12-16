@@ -139,6 +139,7 @@
       claws: checked('claws'),
       pickupKeys: checked('pickupKeys'),
       returnKeys: checked('returnKeys'),
+      phone: value('phone'),
       scheduleMode: value('scheduleMode') || 'daily',
       ...(value('scheduleMode') === 'custom' ? { dailySchedule: [...selectedScheduleDates].sort().map(date => ({ date, visits: Number(value('visitsPerDay')) || 1, services: [] })) } : {}),
     };
@@ -445,6 +446,7 @@
     let number = event.target.value.replace(/\D/g, '').replace(/^8/, '7').slice(0, 11);
     if (number.startsWith('7')) number = `+7 (${number.slice(1, 4)}${number.length > 4 ? ') ' : ''}${number.slice(4, 7)}${number.length > 7 ? '-' : ''}${number.slice(7, 9)}${number.length > 9 ? '-' : ''}${number.slice(9)}`;
     event.target.value = number;
+    scheduleCalculation();
   });
 
   form.addEventListener('submit', async event => {
