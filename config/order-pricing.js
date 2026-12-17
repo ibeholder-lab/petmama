@@ -182,11 +182,7 @@ function calculateSide(tariff, input, { client = false } = {}) {
 function calculate(input = {}, options = {}) {
   const normalized = normalize(input, options);
   const client = calculateSide(prices.client, normalized, { client: true });
-  const nannyCalculated = calculateSide(prices.nanny, normalized);
-  const oneDayPassThrough = normalized.days === 1;
-  const nanny = oneDayPassThrough
-    ? { total: client.total, breakdown: client.breakdown.map(item => ({ ...item })) }
-    : nannyCalculated;
+  const nanny = calculateSide(prices.nanny, normalized);
 
   return Object.freeze({
     client_total: client.total,
@@ -196,7 +192,7 @@ function calculate(input = {}, options = {}) {
     client_daily_breakdown: client.daily,
     nanny_daily_breakdown: nanny.daily,
     normalized,
-    nanny_rule: oneDayPassThrough ? 'one_day_client_total' : 'nanny_tariff',
+    nanny_rule: 'nanny_tariff',
   });
 }
 
