@@ -59,7 +59,7 @@ test('creation recalculates and stores both server prices while ignoring submitt
   assert.deepEqual(result, { order_id: 77, client_id: 17, communication_required: true, price: pricing.calculate(validOrder()).client_total, telegram_published: true });
 });
 
-test('one-day order stores nanny price equal to client price', async () => {
+test('one-day order stores the nanny tariff rather than the client price', async () => {
   let stored;
   const service = createOrdersService({
     resolveAddress,
@@ -67,10 +67,12 @@ test('one-day order stores nanny price equal to client price', async () => {
     async publish() { return { ok: true, messageId: 43 }; },
     async request(resource, options) { if (resource === '/items/orders') stored = JSON.parse(options.body); return { id: 78 }; },
   });
-  await service.create(validOrder({ endDate: '2026-08-20', grooming: true }));
-  const expected = pricing.calculate(validOrder({ endDate: validOrder().startDate, grooming: true })).client_total;
-  assert.equal(stored.client_price, expected);
-  assert.equal(stored.nanny_price, expected);
+  const order = validOrder({ endDate: '2026-08-20', grooming: true });
+  const expected = pricing.calculate(order);
+  await service.create(order);
+  assert.equal(stored.client_price, expected.client_total);
+  assert.equal(stored.nanny_price, expected.nanny_total);
+  assert.notEqual(stored.nanny_price, stored.client_price);
 });
 
 test('Telegram failure does not lose a successfully saved order', async () => {
