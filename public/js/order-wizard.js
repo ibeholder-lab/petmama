@@ -18,7 +18,7 @@
   });
   const sections = [...form.querySelectorAll('fieldset')];
   const contactSection = sections.at(-1);
-  contactSection.insertAdjacentHTML('beforeend', `<label class="order-legal-consent"><input type="checkbox" name="legalConsent" value="accepted" required><span>Нажимая на кнопку, вы соглашаетесь с <a href="/client_agreement" target="_blank" rel="noopener">офертой</a> и <a href="/confidentiality" target="_blank" rel="noopener">политикой конфиденциальности</a>.</span></label>`);
+  contactSection.insertAdjacentHTML('beforeend', `<label class="order-legal-consent"><input type="checkbox" name="legalConsent" value="accepted" required><span>Нажимая на кнопку «Отправить заказ», вы соглашаетесь с <a href="/client_agreement" target="_blank" rel="noopener">офертой</a> и <a href="/confidentiality" target="_blank" rel="noopener">политикой конфиденциальности</a>.</span></label>`);
   const orderSections = sections.slice(0, -1);
   const names = ['Когда приходить', 'Куда приходить', 'О ком заботимся', 'Как знакомимся', 'Дополнительные задачи'];
   const previewStep = orderSections.length;

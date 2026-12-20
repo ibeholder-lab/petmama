@@ -526,7 +526,7 @@ app.get('/order', (req, res) => res.send(orderPage()
   .replace('order.css?v=preferred-messenger-20260926', 'order.css?v=order-success-20260926')
   .replace('/css/site.css?v=nanny-review-images-20260827b', '/css/site.css?v=legal-documents-20261220')
   .replace('</head>', `<meta name="description" content="${pages['/order'].description}"><link rel="canonical" href="${siteUrl}/order"></head>`)
-  .replace('<script src="/js/order.js?v=order-location-fields-20261007" defer></script>', '<script src="/js/order-wizard.js?v=legal-consent-two-links-20261220" defer></script><script src="/js/order.js?v=order-location-fields-discount-20261216" defer></script>')));
+  .replace('<script src="/js/order.js?v=order-location-fields-20261007" defer></script>', '<script src="/js/order-wizard.js?v=legal-consent-copy-20261220" defer></script><script src="/js/order.js?v=order-location-fields-discount-20261216" defer></script>')));
 
 const legal = {
   '/legals': ['Правовая информация', 'Здесь собраны документы, регулирующие работу сервиса Котомама.', [['/nanny_client_contract','Договор между клиентом и няней'],['/confidentiality','Политика конфиденциальности'],['/nanny_nda','Политика неразглашения'],['/client_agreement','Пользовательское соглашение'],['/nanny_agreement','Договор няни с платформой']]],
