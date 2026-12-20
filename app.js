@@ -608,7 +608,7 @@ app.post('/api/order', async (req, res) => {
   const email = String(body.email || '').trim();
   const invalidDates = !/^\d{4}-\d{2}-\d{2}$/.test(body.startDate || '') || !/^\d{4}-\d{2}-\d{2}$/.test(body.endDate || '') || new Date(`${body.endDate}T00:00:00`) < new Date(`${body.startDate}T00:00:00`);
   const preferredMessenger = String(body.preferredMessenger || '').trim().toLowerCase();
-  if (body.website || name.length < 2 || phone.length < 10 || !/^\S+@\S+\.\S+$/.test(email) || !String(body.address || '').trim() || !String(body.petName || '').trim() || invalidDates || !['whatsapp', 'telegram'].includes(preferredMessenger) || (body.petType === 'Другое' && !String(body.petTypeOther || '').trim()) || (body.vetTasks && !String(body.vetTasksDetails || '').trim())) return res.status(422).json({ error: 'Проверьте обязательные поля формы.' });
+  if (body.website || body.legalConsent !== 'accepted' || name.length < 2 || phone.length < 10 || !/^\S+@\S+\.\S+$/.test(email) || !String(body.address || '').trim() || !String(body.petName || '').trim() || invalidDates || !['whatsapp', 'telegram'].includes(preferredMessenger) || (body.petType === 'Другое' && !String(body.petTypeOther || '').trim()) || (body.vetTasks && !String(body.vetTasksDetails || '').trim())) return res.status(422).json({ error: 'Проверьте обязательные поля формы.' });
   body.preferredMessenger = preferredMessenger;
   try {
     const rawCalculation = orderPricing.calculate(body);

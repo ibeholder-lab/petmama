@@ -18,6 +18,7 @@
   });
   const sections = [...form.querySelectorAll('fieldset')];
   const contactSection = sections.at(-1);
+  contactSection.insertAdjacentHTML('beforeend', `<label class="order-legal-consent"><input type="checkbox" name="legalConsent" value="accepted" required><span>Нажимая на кнопку, вы соглашаетесь с <a href="/client_agreement" target="_blank" rel="noopener">офертой</a>, <a href="/confidentiality" target="_blank" rel="noopener">политикой конфиденциальности</a> и <a href="/nanny_nda" target="_blank" rel="noopener">политикой неразглашения данных</a>.</span></label>`);
   const orderSections = sections.slice(0, -1);
   const names = ['Когда приходить', 'Куда приходить', 'О ком заботимся', 'Как знакомимся', 'Дополнительные задачи'];
   const previewStep = orderSections.length;
@@ -86,6 +87,11 @@
   document.body.append(panel);
   const back = panel.querySelector('.order-wizard-back');
   const next = panel.querySelector('.order-wizard-next');
+  const legalConsent = form.elements.legalConsent;
+  const updateConsentState = () => {
+    if (step === contactsStep) next.disabled = !legalConsent.checked;
+  };
+  legalConsent.addEventListener('change', updateConsentState);
   const activeFields = () => {
     const section = step < previewStep ? orderSections[step] : step === contactsStep ? contactSection : null;
     return section ? [...section.querySelectorAll('input,select,textarea')].filter(field => field.type !== 'hidden' && !field.disabled) : [];
@@ -123,6 +129,7 @@
     back.disabled = step === 0;
     next.textContent = contacts ? 'Отправить заказ' : preview ? 'Продолжить к контактам' : 'Далее';
     panel.classList.toggle('is-final', contacts);
+    updateConsentState();
     if (preview) calculationDetails();
     if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
   }

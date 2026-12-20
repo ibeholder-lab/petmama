@@ -18,3 +18,4 @@ body.order-wizard .site-footer{display:none!important}
 @media(min-width:821px){body.order-wizard .order-form fieldset>h2{display:none!important}}
 body.order-wizard .order-success{width:100%;box-sizing:border-box;margin:36px auto 0;min-height:0;padding:36px 0 56px;place-items:center}
 .order-repeat-client-card{display:none!important}
+.order-legal-consent{display:flex;align-items:flex-start;gap:10px;margin-top:22px;color:#564b45;font-size:14px;line-height:1.5;cursor:pointer}.order-legal-consent input{width:18px;height:18px;margin:2px 0 0;accent-color:#279b78;flex:0 0 auto}.order-legal-consent a{color:#176f5a;text-decoration:underline;text-underline-offset:2px}.order-wizard-next:disabled{cursor:not-allowed;opacity:.55}
