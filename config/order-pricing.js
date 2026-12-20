@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env.price'), override: false, quiet: true });
+require('dotenv').config({ path: path.join(__dirname, '..', '.env.price'), override: true, quiet: true });
 
 const PRICE_CODES = ['BASE', 'VET', 'PLAY', 'ANIMALS', 'SECOND', 'KEYS', 'COMBFUR', 'CUTCLAWS'];
 const INPUT_KEYS = new Set([
